@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>العاملين وجداولهم</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1d2530;--muted:#6b7683;--line:#e1e5ea;--accent:#1a6fb5}
+@media (prefers-color-scheme:dark){:root{--bg:#14181d;--card:#1e242b;--text:#e8ecf0;--muted:#97a3af;--line:#2d353e;--accent:#5aaeea}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:10px 12px;z-index:5}
+h1{font-size:17px;margin:0 0 8px}
+#q{width:100%;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:20px;font-size:14px}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{padding:10px 12px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.name{font-weight:bold;font-size:15px}
+.dept{color:var(--muted);font-size:13px;margin-top:2px}
+.today{font-size:12px;padding:4px 8px;border-radius:8px;background:var(--bg);white-space:nowrap}
+#msg{color:var(--muted);text-align:center;padding:30px 10px}
+#ov{display:none;position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding:12px}
+#ov.show{display:block}
+.back{border:0;background:var(--accent);color:#fff;padding:8px 14px;border-radius:8px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:12px 0}
+.gh{font-size:11px;color:var(--muted);text-align:center}
+.d{border:1px solid var(--line);background:var(--card);border-radius:8px;min-height:48px;padding:3px;text-align:center;font-size:11px}
+.d b{display:block;font-size:12px;color:var(--muted);font-weight:normal}
+.d span{display:block;font-size:14px;font-weight:bold;margin-top:2px}
+.c-ل{background:#fde8c8;color:#7a4a00}.c-ع,.c-ص{background:#d9f0e0;color:#17592c}.c-س{background:#dbe3fb;color:#1f3a8a}
+.c-راحة{background:#ececec;color:#555}.c-غ{background:#fbd5d5;color:#8a1f1f}
+.legend{font-size:12px;color:var(--muted);line-height:1.8}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+td{border-bottom:1px solid var(--line);padding:7px 4px}
+td:last-child{font-weight:bold;text-align:left}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">العاملين وجداولهم</h1>
+  <input id="q" type="search" placeholder="ابحث بالاسم..." autocomplete="off">
+  <div id="chips"></div>
+</header>
+<main><div id="msg">جاري التحميل...</div><div id="list"></div></main>
+<div id="ov"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ===== إعدادات (غيّرها كل شهر لو لزم) =====
+var YEAR = 2026, MONTH = 12;                 // السنة والشهر
+var SCHEDULE_FILE = 'schedule.xlsx';         // ملف جدول العمل
+var EVAL_FILE = 'evaluation.xlsx';           // ملف التقييم
+// ==========================================
+
+var WEEK = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+var CRIT = ['الالتزام بالمواعيد (20)','جودة الفحوصات (25)','التعامل مع المرضى (15)','الالتزام بمعايير الأمان (15)','التعاون والعمل الجماعي (15)','المظهر والانضباط (10)'];
+var staff = [], dept = 'الكل';
+
+function norm(s){ return String(s == null ? '' : s).replace(/\s+/g,' ').trim(); }
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function load(url){
+  return fetch(url + '?v=' + Date.now()).then(function(r){
+    if(!r.ok) throw new Error('مش لاقي الملف: ' + url);
+    return r.arrayBuffer();
+  }).then(function(b){ return XLSX.read(b,{type:'array'}); });
+}
+function rows(wb, name){
+  var ws = wb.Sheets[name] || wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+}
+function grade(t){ return t>=90?'ممتاز':t>=80?'جيد جداً':t>=70?'جيد':t>=60?'مقبول':'ضعيف'; }
+
+Promise.all([load(SCHEDULE_FILE), load(EVAL_FILE).catch(function(){return null;})]).then(function(res){
+  var map = {};
+  rows(res[0]).slice(2).forEach(function(r){
+    var n = norm(r[1]); if(!n) return;
+    var days = []; for(var i=0;i<31;i++) days.push(norm(r[3+i]));
+    map[n] = {name:n, dept:norm(r[2]), days:days, scores:null};
+    staff.push(map[n]);
+  });
+  if(res[1]){
+    rows(res[1],'التقييم الشهري').slice(2).forEach(function(r){
+      var p = map[norm(r[1])]; if(!p) return;
+      var sc = [], any = false, sum = 0;
+      for(var i=3;i<=8;i++){ var v = r[i]; if(v !== '' && !isNaN(v)){ any = true; sum += Number(v); sc.push(Number(v)); } else sc.push(''); }
+      if(any) p.scores = {list:sc,total:sum,note:norm(r[13])};
+    });
+  }
+  document.getElementById('msg').style.display = 'none';
+  buildChips(); draw();
+}).catch(function(e){ document.getElementById('msg').textContent = 'حصل خطأ: ' + e.message; });
+
+function buildChips(){
+  var set = ['الكل']; staff.forEach(function(p){ if(p.dept && set.indexOf(p.dept)<0) set.push(p.dept); });
+  var box = document.getElementById('chips'); box.innerHTML = '';
+  set.forEach(function(d){
+    var b = document.createElement('button'); b.className = 'chip' + (d===dept?' on':''); b.textContent = d;
+    b.onclick = function(){ dept = d; buildChips(); draw(); };
+    box.appendChild(b);
+  });
+}
+function todayShift(p){
+  var t = new Date(); if(t.getFullYear()!==YEAR || t.getMonth()+1!==MONTH) return '';
+  return p.days[t.getDate()-1];
+}
+function draw(){
+  var q = norm(document.getElementById('q').value), out = '';
+  staff.forEach(function(p,i){
+    if(dept!=='الكل' && p.dept!==dept) return;
+    if(q && p.name.indexOf(q)<0) return;
+    var t = todayShift(p);
+    out += '<div class="card" data-i="'+i+'"><div><div class="name">'+esc(p.name)+'</div><div class="dept">'+esc(p.dept)+'</div></div>'+(t?'<div class="today">اليوم: '+esc(t)+'</div>':'')+'</div>';
+  });
+  var l = document.getElementById('list');
+  l.innerHTML = out || '<div id="msg">مفيش نتائج</div>';
+  Array.prototype.forEach.call(l.querySelectorAll('.card'),function(c){ c.onclick = function(){ show(staff[c.getAttribute('data-i')]); }; });
+}
+document.getElementById('q').oninput = draw;
+
+function show(p){
+  var first = new Date(YEAR,MONTH-1,1).getDay(), n = new Date(YEAR,MONTH,0).getDate();
+  var h = '<button class="back" id="bk">رجوع</button><h2>'+esc(p.name)+'</h2><div class="dept">'+esc(p.dept)+'</div><div class="grid">';
+  WEEK.forEach(function(w){ h += '<div class="gh">'+w+'</div>'; });
+  for(var i=0;i<first;i++) h += '<div></div>';
+  for(var d=1; d<=n; d++){
+    var c = p.days[d-1];
+    h += '<div class="d '+(c?'c-'+esc(c):'')+'"><b>'+d+'</b><span>'+(c?esc(c):'—')+'</span></div>';
+  }
+  h += '</div><div class="legend">ل = لونج · ع = اعتيادي · ص = صباحي · س = سهر · راحة · غ = غياب</div>';
+  if(p.scores){
+    h += '<h3>التقييم</h3><table>';
+    CRIT.forEach(function(c,i){ h += '<tr><td>'+c+'</td><td>'+(p.scores.list[i]===''?'—':p.scores.list[i])+'</td></tr>'; });
+    h += '<tr><td>الإجمالي (100)</td><td>'+p.scores.total+' — '+grade(p.scores.total)+'</td></tr></table>';
+    if(p.scores.note) h += '<p>ملاحظات: '+esc(p.scores.note)+'</p>';
+  }
+  var ov = document.getElementById('ov'); ov.innerHTML = h; ov.className = 'show'; ov.scrollTop = 0;
+  document.getElementById('bk').onclick = function(){ ov.className = ''; };
+}
+</script>
+</body>
+</html>
