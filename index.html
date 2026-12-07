@@ -1,0 +1,302 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>إدارة أقسام الأشعة</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:#102b46;color:white;padding:22px 16px}
+header h2{margin:0 0 8px}
+header p{margin:0;color:#cbd5e1}
+nav{display:flex;gap:7px;overflow-x:auto;padding:12px;background:white}
+nav button{border:0;padding:12px 16px;border-radius:8px;background:#e2e8f0;white-space:nowrap}
+nav button.active{background:#147d92;color:white}
+main{padding:15px;max-width:950px;margin:auto}
+.panel{background:white;border-radius:12px;padding:17px;margin-bottom:15px;box-shadow:0 2px 8px #0000000c}
+h3{margin-top:0;color:#147d92}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#eaf4f7;padding:16px;border-radius:10px}
+.stat strong{display:block;font-size:25px;margin-top:8px}
+input,select,textarea{width:100%;padding:12px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:15px;background:white}
+label{font-size:14px;font-weight:bold}
+.action{background:#147d92;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:15px;cursor:pointer}
+.danger{background:#dc3545;color:white;border:0;padding:7px 10px;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 7px;border-bottom:1px solid #e2e8f0;text-align:right}
+th{background:#eaf4f7}
+.table-wrap{overflow-x:auto}
+.hidden{display:none}
+small{color:#64748b}
+footer{text-align:center;padding:20px;color:#64748b}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🏥 نظام إدارة أقسام الأشعة</h2>
+<p>Radiology Department Management System</p>
+</header>
+
+<nav>
+<button class="active" onclick="show('home',this)">الرئيسية</button>
+<button onclick="show('cases',this)">تسجيل الحالات</button>
+<button onclick="show('mri',this)">متابعة الرنين</button>
+<button onclick="show('logs',this)">السجلات</button>
+</nav>
+
+<main>
+
+<section id="home">
+<div class="panel">
+<h3>لوحة التحكم الرئيسية</h3>
+<p>مرحباً بك في نظام إدارة أقسام الأشعة.</p>
+<div class="stats">
+<div class="stat">إجمالي الحالات<strong id="total">0</strong></div>
+<div class="stat">حالات الرنين<strong id="mricount">0</strong></div>
+<div class="stat">تقارير معلقة<strong id="pendingcount">0</strong></div>
+<div class="stat">السجلات<strong id="logcount">0</strong></div>
+</div>
+</div>
+<div class="panel">
+<h3>الأقسام المتاحة</h3>
+<p>🔹 الرنين المغناطيسي MRI</p>
+<p>🔹 الأشعة المقطعية CT</p>
+<p>🔹 الأشعة العادية X-Ray</p>
+<p>🔹 الاستقبال والعيادات والطوارئ</p>
+<p>🔹 أشعة العمليات</p>
+</div>
+</section>
+
+<section id="cases" class="hidden">
+<div class="panel">
+<h3>تسجيل حالة جديدة</h3>
+<form id="caseForm">
+<label>كود الحالة</label>
+<input id="code" required placeholder="رقم أو كود الحالة">
+<label>القسم</label>
+<select id="department">
+<option>الرنين المغناطيسي MRI</option>
+<option>الأشعة المقطعية CT</option>
+<option>الأشعة العادية X-Ray</option>
+<option>الاستقبال والطوارئ</option>
+<option>أشعة العمليات</option>
+</select>
+<label>نوع الفحص</label>
+<input id="exam" required placeholder="نوع الفحص">
+<label>تاريخ الفحص</label>
+<input id="examDate" type="date" required>
+<label>حالة الفحص</label>
+<select id="status">
+<option>تم الفحص</option>
+<option>لم يتم الفحص</option>
+<option>تحت الإجراء</option>
+</select>
+<button class="action">حفظ الحالة</button>
+</form>
+</div>
+<div class="panel">
+<h3>الحالات المسجلة</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>الكود</th><th>القسم</th><th>الفحص</th><th>الحالة</th><th></th></tr></thead>
+<tbody id="caseRows"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section id="mri" class="hidden">
+<div class="panel">
+<h3>متابعة تقارير الرنين المغناطيسي</h3>
+<form id="mriForm">
+<label>كود الحالة</label>
+<input id="mriCode" required placeholder="كود الحالة">
+<label>نوع الفحص</label>
+<input id="mriExam" required placeholder="نوع فحص الرنين">
+<label>طبيب التقارير</label>
+<input id="doctor" placeholder="اسم الطبيب">
+<label>تاريخ إرسال الحالة للطبيب</label>
+<input id="sendDate" type="date" required>
+<label>حالة التقرير</label>
+<select id="reportStatus">
+<option>معلق</option>
+<option>تم إرسال التقرير</option>
+<option>يحتاج استكمال بيانات</option>
+</select>
+<button class="action">إضافة للمتابعة</button>
+</form>
+</div>
+<div class="panel">
+<h3>سجل التقارير المعلقة</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>الكود</th><th>الفحص</th><th>الطبيب</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead>
+<tbody id="mriRows"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section id="logs" class="hidden">
+<div class="panel">
+<h3>السجلات التشغيلية</h3>
+<form id="logForm">
+<label>نوع السجل</label>
+<select id="logType">
+<option>تسليم واستلام</option>
+<option>صيانة الأجهزة</option>
+<option>النفايات الطبية</option>
+<option>ملاحظات التشغيل</option>
+</select>
+<label>القسم</label>
+<select id="logDept">
+<option>الرنين المغناطيسي MRI</option>
+<option>الأشعة المقطعية CT</option>
+<option>الأشعة العادية X-Ray</option>
+<option>الاستقبال والطوارئ</option>
+<option>أشعة العمليات</option>
+</select>
+<label>التفاصيل</label>
+<textarea id="logDetails" required placeholder="اكتب تفاصيل السجل"></textarea>
+<button class="action">حفظ السجل</button>
+</form>
+</div>
+<div class="panel">
+<h3>السجلات المحفوظة</h3>
+<div id="logRows"></div>
+</div>
+</section>
+
+</main>
+
+<footer>Radiology Management System | الإصدار الأول</footer>
+
+<script>
+const getData = key => JSON.parse(localStorage.getItem(key)||'[]');
+const saveData = (key,data) => localStorage.setItem(key,JSON.stringify(data));
+
+function show(id,btn){
+document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+btn.classList.add('active');
+}
+
+function escapeHTML(value){
+return String(value).replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+}
+
+document.getElementById('caseForm').onsubmit=function(e){
+e.preventDefault();
+let data=getData('cases');
+data.push({
+code:code.value,
+department:department.value,
+exam:exam.value,
+date:examDate.value,
+status:status.value
+});
+saveData('cases',data);
+this.reset();
+render();
+alert('تم حفظ الحالة بنجاح');
+};
+
+document.getElementById('mriForm').onsubmit=function(e){
+e.preventDefault();
+let data=getData('mri');
+data.push({
+code:mriCode.value,
+exam:mriExam.value,
+doctor:doctor.value,
+date:sendDate.value,
+status:reportStatus.value
+});
+saveData('mri',data);
+this.reset();
+render();
+alert('تمت إضافة الحالة للمتابعة');
+};
+
+document.getElementById('logForm').onsubmit=function(e){
+e.preventDefault();
+let data=getData('logs');
+data.push({
+type:logType.value,
+department:logDept.value,
+details:logDetails.value,
+date:new Date().toLocaleDateString('ar-EG')
+});
+saveData('logs',data);
+this.reset();
+render();
+alert('تم حفظ السجل');
+};
+
+function removeItem(key,index){
+if(!confirm('هل تريد حذف هذا السجل؟'))return;
+let data=getData(key);
+data.splice(index,1);
+saveData(key,data);
+render();
+}
+
+function render(){
+let cases=getData('cases');
+let mri=getData('mri');
+let logs=getData('logs');
+
+total.textContent=cases.length;
+mricount.textContent=cases.filter(x=>x.department.includes('MRI')).length;
+pendingcount.textContent=mri.filter(x=>x.status==='معلق').length;
+logcount.textContent=logs.length;
+
+caseRows.innerHTML=cases.map((x,i)=>`
+<tr>
+<td>${escapeHTML(x.code)}</td>
+<td>${escapeHTML(x.department)}</td>
+<td>${escapeHTML(x.exam)}</td>
+<td>${escapeHTML(x.status)}</td>
+<td><button class="danger" onclick="removeItem('cases',${i})">حذف</button></td>
+</tr>`).join('');
+
+mriRows.innerHTML=mri.map((x,i)=>`
+<tr>
+<td>${escapeHTML(x.code)}</td>
+<td>${escapeHTML(x.exam)}</td>
+<td>${escapeHTML(x.doctor)}</td>
+<td>${escapeHTML(x.date)}</td>
+<td>${escapeHTML(x.status)}</td>
+<td>
+<button class="action" onclick="completeReport(${i})">تم التقرير</button>
+<button class="danger" onclick="removeItem('mri',${i})">حذف</button>
+</td>
+</tr>`).join('');
+
+logRows.innerHTML=logs.map((x,i)=>`
+<div style="padding:12px;border-bottom:1px solid #ddd">
+<strong>${escapeHTML(x.type)}</strong>
+<p>${escapeHTML(x.department)}</p>
+<p>${escapeHTML(x.details)}</p>
+<small>${escapeHTML(x.date)}</small>
+<button class="danger" onclick="removeItem('logs',${i})">حذف</button>
+</div>`).join('');
+}
+
+function completeReport(i){
+let data=getData('mri');
+data[i].status='تم إرسال التقرير';
+saveData('mri',data);
+render();
+}
+
+render();
+</script>
+</body>
+</html>
